@@ -1472,7 +1472,8 @@ function parseCashCreditRows(rows, entryMap){
     // an Entry Type + Name paired with a Meal Plan amount (checked below) is complete, not incomplete.
     const rowHasMealPlanAmount = ('Cash and Visa Meal Plan' in idx && parseFloat(row[idx['Cash and Visa Meal Plan']]) > 0)
       || ('Payfort Meal Plan' in idx && parseFloat(row[idx['Payfort Meal Plan']]) > 0);
-    if (entryType && custName && amt && amt>0){
+    // Confirmed 2026-11-27 (Ahmad): a "New Credit Sale" with a blank name is allowed on branches that book credit as New Ref (no nameAliases) — the New Ref is then just the date.
+    if (entryType && (custName || (entryType === 'New Credit Sale' && cfg.creditSales && !cfg.creditSales.nameAliases)) && amt && amt>0){
       if (!cfg.creditSales){
         addNote(entry, `Named-credit entry given but this branch has no confirmed credit ledger — left out.`);
       } else if (entryType === 'New Credit Sale'){
@@ -1650,7 +1651,7 @@ function showPreview(entries, warnings){
       const {confirmed} = lookupCustomerName(cfgForRef, ev.name);
       return (cfgForRef.creditSales && cfgForRef.creditSales.refStyle === 'agst' && confirmed) ? 'Agst Ref' : 'New Ref';
     };
-    newCredit.forEach(ev => detailLines.push([`New credit sale — ${ev.name}${nameTag(ev)} · ${newCreditRefStyle(ev)}`, fmt(ev.amount)]));
+    newCredit.forEach(ev => detailLines.push([`New credit sale — ${ev.name || '(no name — date only)'}${nameTag(ev)} · ${newCreditRefStyle(ev)}`, fmt(ev.amount)]));
     payments.forEach(ev => detailLines.push([`Payment received — ${ev.name}${nameTag(ev)} · Agst Ref`, fmt(ev.amount)]));
     mealCash.forEach(ev => detailLines.push([`Cash and Visa Meal Plan — ${ev.name} · New Ref`, fmt(ev.amount)]));
     mealVisa.forEach(ev => detailLines.push([`Payfort Meal Plan — ${ev.name} · New Ref`, fmt(ev.amount)]));
@@ -1913,7 +1914,7 @@ function buildXMLForCompany(company, entries){
         // someone with no existing ledger yet.
         drLine(cfg.creditSales.journalLedger, ev.amount, custName, 'Agst Ref');
       } else {
-        drLine(cfg.creditSales.journalLedger, ev.amount, `${rd} ${custName}`);
+        drLine(cfg.creditSales.journalLedger, ev.amount, custName ? `${rd} ${custName}` : rd);
       }
     });
     // Visa Meal Plan Dr lines — named, still goes to Mashreq (same ledger as plain Payfort)
